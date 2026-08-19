@@ -134,6 +134,25 @@ class PayloadTests(unittest.TestCase):
         self.assertAlmostEqual(payload["candidate_stats"]["mean_keypoint_confidence"], 0.8)
         self.assertEqual(len(payload["trajectories"]["4"]), 2)
         self.assertEqual(payload["anomaly_intervals"], [[11, 12]])
+        self.assertFalse(payload["video"]["matched"])
+
+    def test_video_payload_uses_exact_filename_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video_path = root / "1_068_1.mp4"
+            video_path.write_bytes(b"video-placeholder")
+            self.assertEqual(viewer.match_video_file(root, "1_068_1"), video_path)
+            self.assertIsNone(viewer.match_video_file(root, "1_068"))
+
+            frames = {10: {"4": {"bbox": [10, 20, 20, 40], "kpts": [[10, 20, 0.8]] * 17}}}
+            payload = viewer.make_item_payload(
+                "1_068_1", "4", frames, np.zeros(20, dtype=np.uint8),
+                pad=0, max_frames=20, video_path=video_path, video_fps=25,
+            )
+            self.assertTrue(payload["video"]["matched"])
+            self.assertEqual(payload["video"]["filename"], "1_068_1.mp4")
+            self.assertEqual(payload["video"]["fps"], 25.0)
+            self.assertEqual(payload["video"]["url"], "/api/video?video_id=1_068_1")
 
     def test_selection_reserves_normal_controls_and_groups_videos(self):
         positives = [
@@ -196,6 +215,33 @@ class AuditApiTests(unittest.TestCase):
                 response = connection.getresponse()
                 self.assertEqual(response.status, 200)
                 self.assertIn("bystander", response.read().decode("utf-8"))
+            finally:
+                server.shutdown()
+                server.server_close()
+                worker.join(timeout=2)
+
+    def test_api_serves_matched_video_bytes_and_ranges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video_path = root / "1_068_1.mp4"
+            video_path.write_bytes(b"0123456789")
+            handler = viewer.make_audit_handler(
+                root,
+                root / viewer.AUDIT_RECORDS_FILE,
+                root / viewer.AUDIT_RECORDS_CSV_FILE,
+                threading.Lock(),
+                {"1_068_1": video_path},
+            )
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                connection.request("GET", "/api/video?video_id=1_068_1", headers={"Range": "bytes=2-5"})
+                response = connection.getresponse()
+                self.assertEqual(response.status, 206)
+                self.assertEqual(response.getheader("Content-Range"), "bytes 2-5/10")
+                self.assertEqual(response.read(), b"2345")
             finally:
                 server.shutdown()
                 server.server_close()

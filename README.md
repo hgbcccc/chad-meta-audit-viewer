@@ -86,6 +86,30 @@ http://127.0.0.1:8765/index_v2.0.html
 
 The repository already contains a generated runtime snapshot and audit CSV. Running the command again regenerates playback assets from local metadata while preserving the v2 audit record store. Back up any new audit decisions before replacing the snapshot.
 
+### Optional Video Overlay
+
+The viewer can serve local videos without copying them into `runtime_v2.0/`. Pass a video directory whose filenames use the exact metadata video ID as their filename stem:
+
+```text
+videos/
+├── 1_068_1.mp4
+└── 3_089_1.mp4
+```
+
+Start the viewer with:
+
+```bash
+python chad_meta_audit_viewer_v2.0.py \
+  --data-dir data/raw/chad_meta \
+  --out-dir runtime_v2.0 \
+  --video-dir /path/to/videos \
+  --video-fps 30
+```
+
+The `视频底图` switch is enabled only when an exact filename match exists. The boxes, skeletons, and trajectories are drawn in the video element's intrinsic coordinate system and use the same `object-fit: contain` display rectangle. `--video-frame-origin` can be used when metadata frame 0 does not correspond to video time 0. If no video directory is provided, the original dark metadata view remains active.
+
+The CHAD metadata payload contains pixel-coordinate observations, but its observed coordinate bounds should not be treated as the complete video resolution. When a video is available, the browser obtains the true width and height from the video metadata. FPS is supplied through `--video-fps`; if omitted, the viewer uses a 30 FPS fallback and marks that fallback in the interface.
+
 ### Alternative Split Or Port
 
 ```bash

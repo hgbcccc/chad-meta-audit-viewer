@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a video-free CHAD_Meta audit viewer from bbox, skeleton and frame labels."""
+"""Build a CHAD_Meta audit viewer from bbox, skeleton, frame labels and optional videos."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import math
+import mimetypes
 import pickle
 import random
 import re
@@ -18,7 +19,7 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
@@ -40,6 +41,40 @@ AUDIT_RECORDS_FILE = f"audit_records_{VERSION}.json"
 AUDIT_RECORDS_CSV_FILE = f"audit_records_{VERSION}.csv"
 ITEMS_DIR_NAME = "items"
 LEGACY_AUDIT_CSV_FILE = PROJECT_DIR / "chad_audit_records.csv"
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm")
+
+
+def match_video_file(
+    video_dir: Path | None,
+    video_id: str,
+    extensions: tuple[str, ...] = VIDEO_EXTENSIONS,
+) -> Path | None:
+    """Match one video by exact filename stem.
+
+    The metadata video id must match the video filename stem exactly, for
+    example ``1_068_1`` matches ``1_068_1.mp4``.  No fuzzy matching is used;
+    this keeps future video replacements auditable and prevents an unrelated
+    scene from being attached to a label payload.
+    """
+    if video_dir is None:
+        return None
+    root = Path(video_dir)
+    if not root.is_dir():
+        return None
+    video_id = str(video_id).strip()
+    if not video_id:
+        return None
+    for extension in extensions:
+        candidate = root / f"{video_id}{extension}"
+        if candidate.is_file():
+            return candidate
+    matches = sorted(
+        path for path in root.rglob("*")
+        if path.is_file()
+        and path.suffix.lower() in extensions
+        and path.stem == video_id
+    )
+    return matches[0] if matches else None
 
 
 def reviewer_identity_key(value: Any) -> str:
@@ -305,7 +340,17 @@ def focused_frame_range(obs_frames: list[int], labels: np.ndarray, pad: int, max
     return [chosen[i] for i in idx]
 
 
-def make_item_payload(video_id: str, target_pid: str, frames, labels, pad: int, max_frames: int):
+def make_item_payload(
+    video_id: str,
+    target_pid: str,
+    frames,
+    labels,
+    pad: int,
+    max_frames: int,
+    video_path: Path | None = None,
+    video_fps: float | None = None,
+    video_frame_origin: int = 0,
+):
     obs_frames = sorted(f for f, persons in frames.items() if target_pid in persons)
     chosen = focused_frame_range(obs_frames, labels, pad, max_frames)
     payload_frames = []
@@ -345,9 +390,22 @@ def make_item_payload(video_id: str, target_pid: str, frames, labels, pad: int, 
     if interval_start is not None and previous is not None:
         anomaly_intervals.append([interval_start, previous])
     observed = sum(1 for row in payload_frames if target_pid in row['persons'])
+    video_url = f"/api/video?video_id={video_id}" if video_path is not None else None
     return {
         'video_id': video_id,
         'target_pid': target_pid,
+        'video': {
+            'matched': video_path is not None,
+            'filename': video_path.name if video_path is not None else None,
+            'url': video_url,
+            'fps': clean_float(video_fps),
+            'frame_origin': int(video_frame_origin),
+            # The browser fills these from HTMLVideoElement.videoWidth and
+            # videoHeight after metadata loading.  They are not inferred from
+            # the observed bbox extent.
+            'width': None,
+            'height': None,
+        },
         'edges': COCO_EDGES,
         'bounds': {'min_x': min(xs) if xs else 0, 'max_x': max(xs) if xs else 1920, 'min_y': min(ys) if ys else 0, 'max_y': max(ys) if ys else 1080},
         'candidate_stats': {
@@ -379,7 +437,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.topbar{height:5
 .filters{display:grid;grid-template-columns:1fr 110px;gap:7px;margin-top:10px}.filters input,.filters select,.field input,.field select,.field textarea{width:100%;border:1px solid #bcc7cf;background:#fff;padding:8px;color:var(--ink)}
 .queue-list{padding:0 10px 16px}.video-group{font-size:11px;font-weight:700;color:#53616d;padding:13px 5px 5px;border-bottom:1px solid #edf0f2;text-transform:uppercase}.queue-item{width:100%;text-align:left;border:0;border-left:3px solid transparent;background:#fff;padding:9px 9px;margin:2px 0}.queue-item:hover{background:#f1f6f8}.queue-item.active{border-left-color:var(--candidate);background:#e9f5f7}.queue-item.done{border-left-color:var(--ok)}.queue-title{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.queue-meta{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}.decision-tag{font-size:10px;font-weight:600;color:var(--ok)}
 .viewer{min-width:0;display:grid;grid-template-rows:48px minmax(320px,1fr) 120px 42px;gap:0;padding:12px}.toolbar{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-bottom:0;background:#fff;padding:7px}.toolbar button{border:1px solid #b8c3cb;background:#fff;padding:6px 10px}.toolbar button:hover{background:#eef3f5}.status{font-size:12px;color:#465561;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.frame-badge{font-size:11px;font-weight:700;padding:5px 8px;background:#edf1f3}.frame-badge.anomaly{background:#fff0d9;color:#945c0a}
-.canvas-wrap{position:relative;min-height:0;background:#101820;border:1px solid #263743}.canvas-wrap canvas,.timeline-wrap canvas{display:block;width:100%;height:100%}.legend{position:absolute;left:13px;top:12px;background:rgba(12,20,27,.88);color:#e8eef2;padding:8px 10px;font-size:11px;line-height:1.7;border-left:3px solid var(--anomaly)}.dot{display:inline-block;width:9px;height:9px;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.dot.candidate{background:var(--candidate)}.dot.subject{background:var(--subject)}.dot.other{background:var(--other)}
+.video-layer-toggle{display:flex;align-items:center;gap:4px;font-size:11px;color:#40505c;white-space:nowrap;padding:4px 6px;border:1px solid #b8c3cb;background:#fff}.video-layer-toggle input{accent-color:var(--focus)}.video-layer-toggle input:disabled{cursor:not-allowed}.video-status{font-size:10px;color:var(--muted);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}.canvas-wrap{position:relative;min-height:0;background:#101820;border:1px solid #263743;overflow:hidden}.canvas-wrap.video-mode{background:#000}.canvas-wrap canvas,.timeline-wrap canvas{display:block;width:100%;height:100%}.canvas-wrap .video-layer{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}.canvas-wrap.video-mode .video-layer{display:block}.canvas-wrap canvas{position:relative;z-index:2}.legend{position:absolute;left:13px;top:12px;background:rgba(12,20,27,.88);color:#e8eef2;padding:8px 10px;font-size:11px;line-height:1.7;border-left:3px solid var(--anomaly);z-index:3}.canvas-wrap.video-mode .legend{background:rgba(12,20,27,.78)}.dot{display:inline-block;width:9px;height:9px;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.dot.candidate{background:var(--candidate)}.dot.subject{background:var(--subject)}.dot.other{background:var(--other)}
 .timeline-wrap{background:#fff;border:1px solid var(--line);border-top:0;min-height:0}.scrubber{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-top:0;padding:7px 10px;font-size:11px;color:var(--muted)}.scrubber input{width:100%}
 .audit-content{padding:14px}.context-warning{font-size:12px;line-height:1.55;background:#fff5e6;border-left:4px solid var(--anomaly);padding:10px;margin-bottom:14px}.metrics{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-left:1px solid var(--line);margin-bottom:14px}.metric{padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.metric small{display:block;color:var(--muted);font-size:10px}.metric strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
 .same-video{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 15px}.pid-button{border:1px solid #b9c5cd;background:#fff;padding:5px 8px;font-size:11px}.pid-button.active{border-color:var(--candidate);background:#e9f5f7;color:#075d72}.subhead{font-size:12px;font-weight:700;margin:15px 0 7px;color:#33414c}.decisions{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}.decision{display:flex;align-items:center;gap:7px;padding:9px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;text-align:left;font-size:12px}.decision:nth-child(2n){border-right:0}.decision:nth-last-child(-n+2){border-bottom:0}.decision.selected{background:#e9f5f7;box-shadow:inset 4px 0 var(--candidate)}.decision input{accent-color:var(--candidate)}
@@ -391,16 +449,17 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.topbar{height:5
 <header class="topbar"><div class="brand">CHAD 人员级异常主体审计</div><div class="purpose">已知帧级异常区间，确认异常证据属于哪条人员轨迹</div><label class="reviewer">审计者 <input id="reviewer" placeholder="例如 reviewer_a"/></label><div class="progress" id="progress">0 / 0 已完成</div><a class="export" href="/api/export.csv" download>导出 CSV</a></header>
 <div class="app">
 <aside class="queue"><div class="section-head"><h1>候选轨迹</h1><div class="explain">PID 是当前视频片段内的局部轨迹编号，不是跨视频唯一身份。同一视频会列出多个 PID，需逐一判断。</div><div class="filters"><input id="filter" placeholder="搜索视频或 PID"/><select id="status-filter"><option value="all">全部状态</option><option value="pending">仅待审计</option><option value="done">仅已审计</option><option value="candidate">异常重叠候选</option><option value="control">正常对照</option></select></div></div><div class="queue-list" id="list"></div></aside>
-<main class="viewer"><div class="toolbar"><button id="prev-item">上一轨迹</button><button id="play">播放</button><button id="next-item">下一轨迹</button><button id="prev-frame">上一帧</button><button id="next-frame">下一帧</button><span class="status" id="status">正在载入</span><span class="frame-badge" id="frame-badge">未载入</span></div><div class="canvas-wrap"><canvas id="scene"></canvas><div class="legend"><span class="dot candidate"></span>当前候选 <span class="dot subject"></span>已确认异常主体 <span class="dot other"></span>同帧其他人员<br/>坐标轴单位为原始图像像素；轨迹线表示人员框中心路径</div></div><div class="timeline-wrap"><canvas id="timeline"></canvas></div><div class="scrubber"><span id="range-start">-</span><input id="slider" type="range" min="0" max="0" value="0"/><span id="range-end">-</span></div></main>
+<main class="viewer"><div class="toolbar"><button id="prev-item">上一轨迹</button><button id="play">播放</button><button id="next-item">下一轨迹</button><button id="prev-frame">上一帧</button><button id="next-frame">下一帧</button><label class="video-layer-toggle" title="按视频文件名与视频片段 ID 精确匹配"><input id="video-layer" type="checkbox" disabled/>视频底图</label><span class="video-status" id="video-status">未匹配视频</span><span class="status" id="status">正在载入</span><span class="frame-badge" id="frame-badge">未载入</span></div><div class="canvas-wrap" id="canvas-wrap"><video id="video-layer-element" class="video-layer" playsinline preload="metadata"></video><canvas id="scene"></canvas><div class="legend"><span class="dot candidate"></span>当前候选 <span class="dot subject"></span>已确认异常主体 <span class="dot other"></span>同帧其他人员<br/>视频图层开启后，标注坐标按视频原始像素比例叠加；轨迹线表示人员框中心路径</div></div><div class="timeline-wrap"><canvas id="timeline"></canvas></div><div class="scrubber"><span id="range-start">-</span><input id="slider" type="range" min="0" max="0" value="0"/><span id="range-end">-</span></div></main>
 <aside class="audit"><div class="section-head"><h2>人员归属判定</h2><div class="explain">帧级橙色区间只说明画面存在异常，不代表当前 PID 是异常主体。</div></div><div class="audit-content"><div class="context-warning">没有原始视频时，骨架和轨迹可能不足以区分主体。证据不足必须选择无法判断，不要根据异常时间重叠强行标注。</div><div class="metrics" id="metrics"></div><div class="subhead">当前回放窗口全部 PID</div><div class="same-video" id="same-video"></div><div class="field-help">点击任一 PID 切换蓝色候选；每个人员的结论独立保存。</div><div class="subhead">审计结论（四选一）</div><div class="decisions" id="decisions"><label class="decision"><input type="radio" name="decision" value="abnormal_subject"/>异常主体</label><label class="decision"><input type="radio" name="decision" value="bystander"/>旁观者</label><label class="decision"><input type="radio" name="decision" value="ambiguous"/>无法判断 / Ignore</label><label class="decision"><input type="radio" name="decision" value="normal_control"/>正常对照</label></div><div class="field"><label for="ambiguity">无法判断原因</label><select id="ambiguity"><option value="">请选择</option><option value="insufficient_metadata">仅凭骨架轨迹证据不足</option><option value="track_too_short">轨迹过短</option><option value="identity_switch">疑似身份切换</option><option value="multiple_candidates">多名人员均可能异常</option><option value="pose_unreliable">关键点质量不足</option><option value="other">其他</option></select></div><div class="field"><label for="attribute">主要可见证据（可选，不作为行为类别）</label><select id="attribute"><option value="">未指定</option><option value="pose">局部姿态变化</option><option value="speed">速度变化</option><option value="direction">方向或折返</option><option value="dwell">停驻</option><option value="region">区域或路径</option><option value="interaction">人员交互</option><option value="mixed">多种证据</option></select></div><div class="field"><label for="notes">审计备注</label><textarea id="notes" placeholder="记录可见证据、冲突信息或需要仲裁的原因"></textarea><div class="field-help">结论按当前审计者独立保存；第二名审计者使用不同审计者编号。</div></div><div class="save-row"><button class="save" id="save">保存当前结论</button><button class="next-pending" id="next-pending">下一条待审计</button></div><div class="save-message" id="save-message"></div></div></aside>
 </div>
 <script>
 const COLORS={candidate:'#0787a8',subject:'#d83b32',other:'#8996a3',anomaly:'#e99b2f',grid:'#34434f',text:'#cbd5dc'};
 let indexData=[],records=[],current=null,currentIdx=0,frameIdx=0,timer=null,filteredIndices=[],activePid=null;
-const scene=document.getElementById('scene'),timeline=document.getElementById('timeline');
+const scene=document.getElementById('scene'),timeline=document.getElementById('timeline'),canvasWrap=document.getElementById('canvas-wrap'),videoElement=document.getElementById('video-layer-element'),videoLayer=document.getElementById('video-layer');
 const sceneCtx=scene.getContext('2d'),timelineCtx=timeline.getContext('2d');
 const reviewerInput=document.getElementById('reviewer');
 const decisionLabels={abnormal_subject:'异常主体',bystander:'旁观者',ambiguous:'无法判断',normal_control:'正常对照'};
+let videoAnimationFrame=null;
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function reviewer(){return reviewerInput.value.trim();}
 function reviewerKey(value){return String(value??'').trim().toLowerCase().replace(/[\-\s]+/g,'_');}
@@ -408,10 +467,60 @@ function recordForPerson(videoId,pid){return records.find(r=>r.video_id===String
 function recordFor(item){return recordForPerson(item.video_id,item.person_id);}
 function setCanvasSize(canvas){const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}return ratio;}
 async function fetchJson(url,options){const response=await fetch(url,options);const body=await response.json().catch(()=>({error:'服务器返回无效响应'}));if(!response.ok)throw new Error(body.error||`HTTP ${response.status}`);return body;}
+function videoAvailable(){return Boolean(current?.video?.matched&&current.video.url);}
+function videoIsActive(){return videoAvailable()&&videoLayer.checked;}
+function videoFps(){const fps=Number(current?.video?.fps);return Number.isFinite(fps)&&fps>0?fps:30;}
+function frameToVideoTime(frame){const origin=Number(current?.video?.frame_origin)||0;return Math.max(0,(Number(frame)-origin)/videoFps());}
+function videoTimeToFrame(time){const origin=Number(current?.video?.frame_origin)||0;return origin+Number(time)*videoFps();}
+function nearestFrameIndex(frameNumber){if(!current?.frames?.length)return 0;let best=0,bestDistance=Infinity;current.frames.forEach((row,index)=>{const distance=Math.abs(Number(row.frame)-frameNumber);if(distance<bestDistance){best=index;bestDistance=distance;}});return best;}
+function seekVideoToFrame(){if(!videoAvailable()||!Number.isFinite(videoElement.duration))return;const time=Math.min(videoElement.duration,frameToVideoTime(current.frames[frameIdx].frame));if(Math.abs(videoElement.currentTime-time)>0.02)videoElement.currentTime=time;}
+function stopVideoPlayback(){if(videoAnimationFrame){cancelAnimationFrame(videoAnimationFrame);videoAnimationFrame=null;}videoElement.pause();}
+function syncFrameFromVideo(){if(!videoIsActive()||videoElement.paused){videoAnimationFrame=null;return;}const next=nearestFrameIndex(videoTimeToFrame(videoElement.currentTime));if(next!==frameIdx){frameIdx=next;draw();}videoAnimationFrame=requestAnimationFrame(syncFrameFromVideo);}
+function configureVideo(){
+ const info=current?.video||{};
+ stopVideoPlayback();
+ videoLayer.checked=false;
+ videoLayer.disabled=!videoAvailable();
+ canvasWrap.classList.remove('video-mode');
+ videoElement.removeAttribute('src');
+ videoElement.load();
+ const status=document.getElementById('video-status');
+ if(!videoAvailable()){
+   status.textContent='未匹配视频';
+   status.title='未找到与当前视频片段 ID 同名的视频文件';
+   return;
+ }
+ status.textContent=`已匹配 ${info.filename||'视频'} · ${info.fps?`${info.fps} FPS`:'默认 30 FPS'}`;
+ status.title=`按文件名精确匹配：${info.filename||''}`;
+ videoElement.src=info.url;
+ videoElement.load();
+}
+function toggleVideoLayer(){
+ if(!videoAvailable())return;
+ canvasWrap.classList.toggle('video-mode',videoLayer.checked);
+ if(videoLayer.checked){seekVideoToFrame();draw();}
+ else{stopVideoPlayback();draw();}
+}
+function onVideoLoadedMetadata(){
+ if(!videoAvailable())return;
+ current.video.width=videoElement.videoWidth||null;
+ current.video.height=videoElement.videoHeight||null;
+ document.getElementById('video-status').textContent=`已匹配 ${current.video.filename||'视频'} · ${videoElement.videoWidth}×${videoElement.videoHeight} · ${current.video.fps?`${current.video.fps} FPS`:'默认 30 FPS'}`;
+ if(videoIsActive()){seekVideoToFrame();draw();}
+}
+function togglePlayback(){
+ if(videoIsActive()){
+   if(!videoElement.paused){stopVideoPlayback();document.getElementById('play').textContent='播放';return;}
+   videoElement.play().then(()=>{document.getElementById('play').textContent='暂停';syncFrameFromVideo();}).catch(error=>{setSaveMessage(`视频播放失败：${error.message}`,'error');});
+   return;
+ }
+ if(timer){stopPlayback();return;}
+ document.getElementById('play').textContent='暂停';timer=setInterval(()=>{frameIdx=(frameIdx+1)%current.frames.length;draw();},120);
+}
 async function init(){reviewerInput.value=localStorage.getItem('chadReviewerIdV2')||'';[indexData,records]=await Promise.all([fetchJson('__INDEX_FILE__'),fetchJson('/api/records')]);bindEvents();applyFilters();if(indexData.length)await loadItem(filteredIndices[0]??0);updateProgress();}
 function applyFilters(){const q=document.getElementById('filter').value.trim().toLowerCase(),mode=document.getElementById('status-filter').value;filteredIndices=[];indexData.forEach((item,i)=>{const done=Boolean(recordFor(item));const text=`${item.video_id} ${item.person_id}`.toLowerCase();if(q&&!text.includes(q))return;if(mode==='pending'&&done)return;if(mode==='done'&&!done)return;if(mode==='candidate'&&!item.auto_candidate_label)return;if(mode==='control'&&item.auto_candidate_label)return;filteredIndices.push(i);});renderList();}
 function renderList(){const list=document.getElementById('list');list.innerHTML='';let previousVideo=null;if(!filteredIndices.length){list.innerHTML='<div class="empty">没有符合当前筛选条件的轨迹</div>';return;}filteredIndices.forEach(i=>{const item=indexData[i],saved=recordFor(item);if(item.video_id!==previousVideo){const head=document.createElement('div');head.className='video-group';head.textContent=`视频 ${item.video_id}`;list.appendChild(head);previousVideo=item.video_id;}const button=document.createElement('button');button.className='queue-item'+(i===currentIdx?' active':'')+(saved?' done':'');button.innerHTML=`<div class="queue-title"><span>PID ${escapeHtml(item.person_id)}</span><span class="decision-tag">${saved?decisionLabels[saved.decision]:'待审计'}</span></div><div class="queue-meta">帧 ${item.first_frame}–${item.last_frame} · 观测 ${item.num_observed_frames} 帧<br/>异常区间重叠 ${Number(item.overlap_ratio*100).toFixed(1)}%</div>`;button.onclick=()=>loadItem(i);list.appendChild(button);});}
-async function loadItem(index){stopPlayback();currentIdx=Math.max(0,Math.min(indexData.length-1,index));const item=indexData[currentIdx];current=await fetchJson(item.json_file);activePid=String(current.target_pid);const anomalyIndex=current.frames.findIndex(f=>f.anomaly&&f.persons[activePid]);const presenceIndex=current.frames.findIndex(f=>f.persons[activePid]);frameIdx=anomalyIndex>=0?anomalyIndex:Math.max(0,presenceIndex);const slider=document.getElementById('slider');slider.max=Math.max(0,current.frames.length-1);slider.value=frameIdx;document.getElementById('range-start').textContent=current.frames[0]?.frame??'-';document.getElementById('range-end').textContent=current.frames.at(-1)?.frame??'-';restoreForm();renderList();renderDetails();draw();}
+async function loadItem(index){stopPlayback();currentIdx=Math.max(0,Math.min(indexData.length-1,index));const item=indexData[currentIdx];current=await fetchJson(item.json_file);activePid=String(current.target_pid);const anomalyIndex=current.frames.findIndex(f=>f.anomaly&&f.persons[activePid]);const presenceIndex=current.frames.findIndex(f=>f.persons[activePid]);frameIdx=anomalyIndex>=0?anomalyIndex:Math.max(0,presenceIndex);const slider=document.getElementById('slider');slider.max=Math.max(0,current.frames.length-1);slider.value=frameIdx;document.getElementById('range-start').textContent=current.frames[0]?.frame??'-';document.getElementById('range-end').textContent=current.frames.at(-1)?.frame??'-';configureVideo();restoreForm();renderList();renderDetails();draw();}
 function pidSort(a,b){const an=Number(a),bn=Number(b);return Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(a).localeCompare(String(b));}
 function activeStats(){const observed=current.frames.filter(frame=>frame.persons[activePid]),trajectory=current.trajectories?.[activePid]||[],confidences=[];observed.forEach(frame=>(frame.persons[activePid]?.kpts||[]).forEach(point=>{if(point[2]!=null)confidences.push(Number(point[2]));}));const anomalyObserved=observed.filter(frame=>frame.anomaly).length;return {first:trajectory[0]?.[0]??'-',last:trajectory.at(-1)?.[0]??'-',observed:observed.length,overlap:observed.length?anomalyObserved/observed.length:0,coverage:current.frames.length?observed.length/current.frames.length:0,confidence:confidences.length?confidences.reduce((a,b)=>a+b,0)/confidences.length:null};}
 function selectPerson(pid){activePid=String(pid);const anomalyIndex=current.frames.findIndex(frame=>frame.anomaly&&frame.persons[activePid]);const presenceIndex=current.frames.findIndex(frame=>frame.persons[activePid]);if(anomalyIndex>=0||presenceIndex>=0){frameIdx=anomalyIndex>=0?anomalyIndex:presenceIndex;}restoreForm();renderDetails();draw();}
@@ -420,21 +529,21 @@ function restoreForm(){const saved=recordForPerson(current.video_id,activePid);d
 function styleDecisions(){document.querySelectorAll('.decision').forEach(label=>label.classList.toggle('selected',label.querySelector('input').checked));const value=document.querySelector('input[name="decision"]:checked')?.value;document.getElementById('ambiguity').disabled=value!=='ambiguous';}
 function currentColor(){const saved=recordForPerson(current.video_id,activePid);return saved?.decision==='abnormal_subject'?COLORS.subject:COLORS.candidate;}
 function transform(){const b=current.bounds,pad=58;let minX=Number(b.min_x),maxX=Number(b.max_x),minY=Number(b.min_y),maxY=Number(b.max_y);const mx=Math.max(30,(maxX-minX)*.08),my=Math.max(30,(maxY-minY)*.08);minX=Math.max(0,minX-mx);maxX+=mx;minY=Math.max(0,minY-my);maxY+=my;const sx=(scene.width-2*pad)/Math.max(1,maxX-minX),sy=(scene.height-2*pad)/Math.max(1,maxY-minY),scale=Math.min(sx,sy);const ox=(scene.width-(maxX-minX)*scale)/2,oy=(scene.height-(maxY-minY)*scale)/2;return {minX,maxX,minY,maxY,scale,ox,oy,point:(x,y)=>[ox+(x-minX)*scale,oy+(y-minY)*scale]};}
+function videoTransform(){const width=Number(current?.video?.width)||videoElement.videoWidth||Number(current.bounds.max_x)||1920,height=Number(current?.video?.height)||videoElement.videoHeight||Number(current.bounds.max_y)||1080;const scale=Math.min(scene.width/Math.max(1,width),scene.height/Math.max(1,height)),ox=(scene.width-width*scale)/2,oy=(scene.height-height*scale)/2;return {minX:0,maxX:width,minY:0,maxY:height,scale,ox,oy,point:(x,y)=>[ox+Number(x)*scale,oy+Number(y)*scale],isVideo:true};}
 function drawAxes(map){const ctx=sceneCtx;ctx.strokeStyle=COLORS.grid;ctx.fillStyle=COLORS.text;ctx.lineWidth=1;ctx.font=`${Math.max(10,scene.width/120)}px Avenir Next`;ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=5;i++){const x=map.minX+(map.maxX-map.minX)*i/5,p=map.point(x,map.minY);ctx.beginPath();ctx.moveTo(p[0],map.oy);ctx.lineTo(p[0],scene.height-map.oy);ctx.stroke();ctx.fillText(Math.round(x),p[0],scene.height-map.oy+7);}ctx.textAlign='right';ctx.textBaseline='middle';for(let i=0;i<=5;i++){const y=map.minY+(map.maxY-map.minY)*i/5,p=map.point(map.minX,y);ctx.beginPath();ctx.moveTo(map.ox,p[1]);ctx.lineTo(scene.width-map.ox,p[1]);ctx.stroke();ctx.fillText(Math.round(y),map.ox-8,p[1]);}ctx.save();ctx.textAlign='center';ctx.fillText('x（像素）',scene.width/2,scene.height-18);ctx.translate(15,scene.height/2);ctx.rotate(-Math.PI/2);ctx.fillText('y（像素）',0,0);ctx.restore();}
 function drawTrajectory(pid,points,map){const currentFrame=current?.frames[frameIdx]?.frame,visible=(points||[]).filter(row=>row[0]<=currentFrame);if(!visible.length)return;const target=pid===activePid,color=target?currentColor():COLORS.other;sceneCtx.strokeStyle=color;sceneCtx.globalAlpha=1;sceneCtx.lineWidth=4;if(visible.length>1){sceneCtx.beginPath();visible.forEach((row,i)=>{const p=map.point(row[1],row[2]);i?sceneCtx.lineTo(...p):sceneCtx.moveTo(...p);});sceneCtx.stroke();}const last=map.point(visible.at(-1)[1],visible.at(-1)[2]);sceneCtx.fillStyle=color;sceneCtx.beginPath();sceneCtx.arc(last[0],last[1],4.5,0,Math.PI*2);sceneCtx.fill();}
 function drawPerson(pid,rec,map){const target=pid===activePid,color=target?currentColor():COLORS.other,bbox=rec.bbox||[];sceneCtx.strokeStyle=color;sceneCtx.lineWidth=target?3:1.4;if(bbox.length>=4&&bbox[0]!=null&&bbox[1]!=null){const p1=map.point(bbox[0],bbox[1]),p2=map.point(bbox[0]+bbox[2],bbox[1]+bbox[3]);sceneCtx.strokeRect(p1[0],p1[1],p2[0]-p1[0],p2[1]-p1[1]);sceneCtx.fillStyle=color;sceneCtx.font=`700 ${Math.max(11,scene.width/105)}px Avenir Next`;sceneCtx.textAlign='left';sceneCtx.textBaseline='bottom';sceneCtx.fillText(`PID ${pid}`,p1[0],p1[1]-5);}const pts=rec.kpts||[];for(const [a,b] of current.edges){const A=pts[a],B=pts[b];if(!A||!B||A[0]==null||A[1]==null||B[0]==null||B[1]==null||A[2]<.05||B[2]<.05)continue;const q1=map.point(A[0],A[1]),q2=map.point(B[0],B[1]);sceneCtx.beginPath();sceneCtx.moveTo(...q1);sceneCtx.lineTo(...q2);sceneCtx.stroke();}sceneCtx.fillStyle=color;for(const point of pts){if(point[0]==null||point[1]==null||point[2]<.05)continue;const p=map.point(point[0],point[1]);sceneCtx.beginPath();sceneCtx.arc(p[0],p[1],target?4:2.5,0,Math.PI*2);sceneCtx.fill();}}
 function drawTimeline(){const ratio=setCanvasSize(timeline),ctx=timelineCtx,w=timeline.width,h=timeline.height,pad=52,plotW=w-2*pad;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);if(!current?.frames.length)return;const n=current.frames.length,x=i=>pad+i*plotW/Math.max(1,n-1),barH=14;ctx.font=`${11*ratio}px Avenir Next`;ctx.fillStyle='#657383';ctx.textAlign='right';ctx.fillText('帧级异常',pad-9,28*ratio);ctx.fillText('所选 PID 存在',pad-9,53*ratio);ctx.fillStyle='#e8edf0';ctx.fillRect(pad,17*ratio,plotW,barH*ratio);ctx.fillRect(pad,42*ratio,plotW,barH*ratio);current.frames.forEach((frame,i)=>{const width=Math.max(1.5*ratio,plotW/n+1);if(frame.anomaly){ctx.fillStyle=COLORS.anomaly;ctx.fillRect(x(i),17*ratio,width,barH*ratio);}if(frame.persons[activePid]){ctx.fillStyle=COLORS.candidate;ctx.fillRect(x(i),42*ratio,width,barH*ratio);}});ctx.strokeStyle='#8c9aa5';ctx.fillStyle='#657383';ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=5;i++){const index=Math.round((n-1)*i/5),px=x(index);ctx.beginPath();ctx.moveTo(px,65*ratio);ctx.lineTo(px,70*ratio);ctx.stroke();ctx.fillText(current.frames[index].frame,px,73*ratio);}ctx.strokeStyle='#d83b32';ctx.lineWidth=2*ratio;ctx.beginPath();ctx.moveTo(x(frameIdx),10*ratio);ctx.lineTo(x(frameIdx),64*ratio);ctx.stroke();}
-function draw(){if(!current?.frames.length)return;setCanvasSize(scene);const ctx=sceneCtx;ctx.fillStyle='#101820';ctx.fillRect(0,0,scene.width,scene.height);const map=transform();drawAxes(map);Object.entries(current.trajectories||{}).forEach(([pid,points])=>drawTrajectory(pid,points,map));const frame=current.frames[frameIdx];Object.entries(frame.persons||{}).forEach(([pid,rec])=>drawPerson(pid,rec,map));drawTimeline();document.getElementById('slider').value=frameIdx;document.getElementById('status').textContent=`视频 ${current.video_id} · 当前 PID ${activePid} · 第 ${frame.frame} 帧 · ${frameIdx+1}/${current.frames.length}`;const badge=document.getElementById('frame-badge');badge.textContent=frame.anomaly?'帧级标签：异常':'帧级标签：正常';badge.classList.toggle('anomaly',Boolean(frame.anomaly));renderDetails();}
-function stopPlayback(){if(timer){clearInterval(timer);timer=null;}document.getElementById('play').textContent='播放';}
-function togglePlayback(){if(timer){stopPlayback();return;}document.getElementById('play').textContent='暂停';timer=setInterval(()=>{frameIdx=(frameIdx+1)%current.frames.length;draw();},120);}
+function draw(){if(!current?.frames.length)return;setCanvasSize(scene);const ctx=sceneCtx,withVideo=videoIsActive()&&(videoElement.videoWidth||current.video?.width);ctx.clearRect(0,0,scene.width,scene.height);if(!withVideo){ctx.fillStyle='#101820';ctx.fillRect(0,0,scene.width,scene.height);}const map=withVideo?videoTransform():transform();if(!withVideo)drawAxes(map);Object.entries(current.trajectories||{}).forEach(([pid,points])=>drawTrajectory(pid,points,map));const frame=current.frames[frameIdx];Object.entries(frame.persons||{}).forEach(([pid,rec])=>drawPerson(pid,rec,map));drawTimeline();document.getElementById('slider').value=frameIdx;document.getElementById('status').textContent=`视频 ${current.video_id} · 当前 PID ${activePid} · 第 ${frame.frame} 帧 · ${frameIdx+1}/${current.frames.length}`;const badge=document.getElementById('frame-badge');badge.textContent=frame.anomaly?'帧级标签：异常':'帧级标签：正常';badge.classList.toggle('anomaly',Boolean(frame.anomaly));renderDetails();}
+function stopPlayback(){if(timer){clearInterval(timer);timer=null;}stopVideoPlayback();document.getElementById('play').textContent='播放';}
 function moveItem(direction){const pos=filteredIndices.indexOf(currentIdx),next=pos<0?0:Math.max(0,Math.min(filteredIndices.length-1,pos+direction));if(filteredIndices.length)loadItem(filteredIndices[next]);}
-function moveFrame(direction){frameIdx=Math.max(0,Math.min(current.frames.length-1,frameIdx+direction));draw();}
+function moveFrame(direction){stopPlayback();frameIdx=Math.max(0,Math.min(current.frames.length-1,frameIdx+direction));seekVideoToFrame();draw();}
 function setSaveMessage(text,kind=''){const element=document.getElementById('save-message');element.textContent=text;element.className='save-message '+kind;}
 async function saveCurrent(){const decision=document.querySelector('input[name="decision"]:checked')?.value;if(!reviewer()){setSaveMessage('请先填写审计者编号。','error');reviewerInput.focus();return;}if(!decision){setSaveMessage('请选择一个审计结论。','error');return;}const payload={item_id:indexData[currentIdx].item_id,video_id:current.video_id,person_id:activePid,decision,ambiguity_reason:document.getElementById('ambiguity').value,attribute_hint:document.getElementById('attribute').value,reviewer_id:reviewer(),notes:document.getElementById('notes').value};if(decision==='ambiguous'&&!payload.ambiguity_reason){setSaveMessage('无法判断时必须选择原因。','error');return;}const backupKey=`chadAuditBackupV2:${payload.video_id}:${payload.person_id}:${reviewerKey(payload.reviewer_id)}`;localStorage.setItem('chadReviewerIdV2',reviewer());localStorage.setItem(backupKey,JSON.stringify(payload));try{const saved=await fetchJson('/api/records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});records=records.filter(r=>!(r.video_id===saved.video_id&&r.person_id===saved.person_id&&reviewerKey(r.reviewer_id)===reviewerKey(saved.reviewer_id)));records.push(saved);localStorage.removeItem(backupKey);setSaveMessage(`PID ${activePid} 的结论已保存。`,'ok');applyFilters();updateProgress();draw();}catch(error){setSaveMessage(`服务器保存失败，已保留浏览器备份：${error.message}`,'error');}}
 function nextPending(){const start=filteredIndices.indexOf(currentIdx);for(let offset=1;offset<=filteredIndices.length;offset++){const i=filteredIndices[(Math.max(0,start)+offset)%filteredIndices.length];if(!recordFor(indexData[i])){loadItem(i);return;}}setSaveMessage('当前筛选范围内没有待审计轨迹。','ok');}
 function updateProgress(){const completed=indexData.filter(item=>recordFor(item)).length,personDecisions=records.filter(row=>reviewerKey(row.reviewer_id)===reviewerKey(reviewer())).length;document.getElementById('progress').textContent=`${completed}/${indexData.length} 主队列 · ${personDecisions} 人员判断`;}
 function refreshReviewer(){localStorage.setItem('chadReviewerIdV2',reviewer());applyFilters();restoreForm();updateProgress();draw();}
-function bindEvents(){document.getElementById('filter').oninput=applyFilters;document.getElementById('status-filter').onchange=applyFilters;reviewerInput.oninput=refreshReviewer;reviewerInput.onchange=refreshReviewer;document.getElementById('slider').oninput=e=>{frameIdx=Number(e.target.value);draw();};document.getElementById('prev-item').onclick=()=>moveItem(-1);document.getElementById('next-item').onclick=()=>moveItem(1);document.getElementById('prev-frame').onclick=()=>moveFrame(-1);document.getElementById('next-frame').onclick=()=>moveFrame(1);document.getElementById('play').onclick=togglePlayback;document.getElementById('save').onclick=saveCurrent;document.getElementById('next-pending').onclick=nextPending;document.querySelectorAll('input[name="decision"]').forEach(input=>input.onchange=styleDecisions);window.addEventListener('resize',draw);window.addEventListener('keydown',event=>{if(['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))return;if(event.key==='ArrowRight')moveFrame(1);if(event.key==='ArrowLeft')moveFrame(-1);if(event.key===' ')togglePlayback();});}
+function bindEvents(){document.getElementById('filter').oninput=applyFilters;document.getElementById('status-filter').onchange=applyFilters;reviewerInput.oninput=refreshReviewer;reviewerInput.onchange=refreshReviewer;document.getElementById('slider').oninput=e=>{stopPlayback();frameIdx=Number(e.target.value);seekVideoToFrame();draw();};document.getElementById('prev-item').onclick=()=>moveItem(-1);document.getElementById('next-item').onclick=()=>moveItem(1);document.getElementById('prev-frame').onclick=()=>moveFrame(-1);document.getElementById('next-frame').onclick=()=>moveFrame(1);document.getElementById('play').onclick=togglePlayback;videoLayer.onchange=toggleVideoLayer;videoElement.onloadedmetadata=onVideoLoadedMetadata;document.getElementById('save').onclick=saveCurrent;document.getElementById('next-pending').onclick=nextPending;document.querySelectorAll('input[name="decision"]').forEach(input=>input.onchange=styleDecisions);window.addEventListener('resize',draw);window.addEventListener('keydown',event=>{if(['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))return;if(event.key==='ArrowRight')moveFrame(1);if(event.key==='ArrowLeft')moveFrame(-1);if(event.key===' ')togglePlayback();});}
 init().catch(error=>{document.getElementById('status').textContent=`载入失败：${error.message}`;});
 </script>
 </body></html>'''
@@ -446,6 +555,7 @@ def make_audit_handler(
     records_path: Path,
     csv_path: Path,
     write_lock: threading.Lock,
+    video_index: dict[str, Path] | None = None,
 ):
     """Create a static-file handler with a small same-origin audit API."""
 
@@ -462,8 +572,60 @@ def make_audit_handler(
             self.end_headers()
             self.wfile.write(body)
 
+        def send_video(self, video_path: Path) -> None:
+            """Serve a matched local video with HTTP range support for seeking."""
+            try:
+                file_size = video_path.stat().st_size
+                content_type = mimetypes.guess_type(video_path.name)[0] or "application/octet-stream"
+                start, end = 0, file_size - 1
+                range_header = self.headers.get("Range", "")
+                if range_header.startswith("bytes="):
+                    requested = range_header.removeprefix("bytes=").split(",", 1)[0].strip()
+                    start_text, _, end_text = requested.partition("-")
+                    if start_text:
+                        start = int(start_text)
+                        end = int(end_text) if end_text else end
+                    elif end_text:
+                        length = int(end_text)
+                        start = max(0, file_size - length)
+                    if start < 0 or start >= file_size or end < start:
+                        raise ValueError("invalid byte range")
+                    end = min(end, file_size - 1)
+                    status = HTTPStatus.PARTIAL_CONTENT
+                else:
+                    status = HTTPStatus.OK
+                length = end - start + 1
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(length))
+                if status == HTTPStatus.PARTIAL_CONTENT:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                with video_path.open("rb") as handle:
+                    handle.seek(start)
+                    remaining = length
+                    while remaining:
+                        chunk = handle.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+            except (OSError, ValueError):
+                self.send_error(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+
         def do_GET(self):
-            route = urlparse(self.path).path
+            parsed = urlparse(self.path)
+            route = parsed.path
+            if route == "/api/video":
+                video_id = parse_qs(parsed.query).get("video_id", [""])[0]
+                video_path = (video_index or {}).get(video_id)
+                if video_path is None:
+                    self.send_json({"error": "video not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                self.send_video(video_path)
+                return
             if route == "/api/records":
                 self.send_json(load_audit_records(records_path))
                 return
@@ -510,12 +672,18 @@ def make_audit_handler(
     return AuditHandler
 
 
-def serve_audit(out_dir: Path, host: str, port: int, open_browser: bool) -> None:
+def serve_audit(
+    out_dir: Path,
+    host: str,
+    port: int,
+    open_browser: bool,
+    video_index: dict[str, Path] | None = None,
+) -> None:
     records_path = out_dir / AUDIT_RECORDS_FILE
     csv_path = out_dir / AUDIT_RECORDS_CSV_FILE
     if not csv_path.exists():
         write_audit_csv(csv_path, load_audit_records(records_path))
-    handler = make_audit_handler(out_dir, records_path, csv_path, threading.Lock())
+    handler = make_audit_handler(out_dir, records_path, csv_path, threading.Lock(), video_index)
     server = None
     selected_port = port
     for candidate_port in range(port, port + 20):
@@ -555,6 +723,23 @@ def main():
         default=str(DEFAULT_RUNTIME_DIR),
         help='Directory for v2.0 runtime assets and audit records.',
     )
+    parser.add_argument(
+        '--video-dir',
+        default=None,
+        help='Optional directory of videos. A video is matched only when its filename stem equals video_id.',
+    )
+    parser.add_argument(
+        '--video-fps',
+        type=float,
+        default=None,
+        help='Optional FPS used to align metadata frame numbers with video time; browser fallback is 30 FPS.',
+    )
+    parser.add_argument(
+        '--video-frame-origin',
+        type=int,
+        default=0,
+        help='Frame number corresponding to video time 0. Default: 0.',
+    )
     parser.add_argument('--splits', nargs='+', default=['test_split_1', 'test_split_2'])
     parser.add_argument('--include-negatives', type=int, default=30)
     parser.add_argument('--max-items', type=int, default=500)
@@ -573,8 +758,14 @@ def main():
     out_dir = Path(args.out_dir)
     item_dir = out_dir / ITEMS_DIR_NAME
     item_dir.mkdir(parents=True, exist_ok=True)
+    video_dir = Path(args.video_dir) if args.video_dir else None
 
     selected_videos = read_split_names(chad_dir / 'splits', args.splits)
+    video_index = {
+        video_id: matched
+        for video_id in selected_videos
+        if (matched := match_video_file(video_dir, video_id)) is not None
+    }
     index_rows = []
     negative_pool = []
     for video_id in sorted(selected_videos):
@@ -615,7 +806,17 @@ def main():
     for i, row in enumerate(index_rows, start=1):
         video_id = row['video_id']
         pid = str(row['person_id'])
-        payload = make_item_payload(video_id, pid, row['_frames'], row['_labels'], args.pad, args.max_frames_per_item)
+        payload = make_item_payload(
+            video_id,
+            pid,
+            row['_frames'],
+            row['_labels'],
+            args.pad,
+            args.max_frames_per_item,
+            video_path=video_index.get(video_id),
+            video_fps=args.video_fps,
+            video_frame_origin=args.video_frame_origin,
+        )
         item_name = f'item_{i:04d}_{video_id}_pid{pid}_{VERSION}.json'
         (item_dir / item_name).write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
         public_row = {
@@ -652,13 +853,15 @@ def main():
         'items': len(index_json),
         'candidate_positive_items': sum(1 for r in index_json if r['auto_candidate_label']),
         'negative_review_items': sum(1 for r in index_json if not r['auto_candidate_label']),
+        'matched_videos': len(video_index),
+        'video_dir': str(video_dir) if video_dir else None,
         'records_file': str(out_dir / AUDIT_RECORDS_CSV_FILE),
         'legacy_records_imported': imported_records,
         'url': f'http://{args.host}:{args.port}/{ENTRY_FILE}',
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if not args.no_serve:
-        serve_audit(out_dir, args.host, args.port, not args.no_browser)
+        serve_audit(out_dir, args.host, args.port, not args.no_browser, video_index)
 
 
 if __name__ == '__main__':

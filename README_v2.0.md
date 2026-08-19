@@ -77,6 +77,20 @@ when the same video/PID/reviewer key is encountered during legacy import.
 | `audit_records_v2.0.json` | Primary persisted review decisions used by the local API. |
 | `audit_records_v2.0.csv` | CSV projection of `audit_records_v2.0.json`. It is refreshed whenever a record is saved or exported. |
 
+### 2.5 Optional Video Overlay
+
+The viewer accepts a local video directory through `--video-dir`. Matching is deliberately exact: the metadata `video_id` must equal the video filename stem, such as `1_068_1` matching `1_068_1.mp4`. The video files are streamed locally through the audit server and are not copied into `runtime_v2.0/`.
+
+```bash
+python chad_meta_audit_viewer_v2.0.py \
+  --data-dir data/raw/chad_meta \
+  --out-dir runtime_v2.0 \
+  --video-dir /path/to/videos \
+  --video-fps 30
+```
+
+The `视频底图` switch becomes available only for matched videos. Overlay coordinates use the video's intrinsic width and height and follow the same proportional display rectangle as the video. The metadata `bounds` field describes observed annotation extent, not guaranteed full video resolution. If FPS is not supplied, the browser uses a visible 30 FPS fallback. Use `--video-frame-origin` when the first metadata frame is not video time zero.
+
 ## 3. Prerequisites
 
 - Python 3.10 or newer.
