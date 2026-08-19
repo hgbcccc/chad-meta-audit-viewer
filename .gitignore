@@ -2,10 +2,6 @@
 data/
 *.zip
 
-# Local audit decisions and generated playback assets
-chad_audit_records.csv
-runtime_v2.0/
-
 # Python and macOS artifacts
 __pycache__/
 *.py[cod]
@@ -17,6 +13,5 @@ __pycache__/
 .idea/
 .vscode/
 
-# Local project notes and task metadata
-README_v2.0.md
+# Local project task metadata
 .superpowers/

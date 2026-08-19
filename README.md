@@ -18,15 +18,14 @@ Frame-level anomaly labels are contextual evidence only. They do not identify th
 
 ## Privacy And Repository Scope
 
-This public repository contains code, tests, and documentation only. It deliberately does **not** contain:
+This repository contains the viewer code, tests, documentation, the current audit CSV, and the generated `runtime_v2.0/` snapshot. It deliberately does **not** contain:
 
-- CHAD or any other dataset;
-- extracted metadata, video files, or archive files;
-- audit decisions or reviewer records;
-- generated playback JSON/HTML assets; or
+- the CHAD archive;
+- the extracted `data/raw/chad_meta/` dataset;
+- video files; or
 - machine-specific paths, credentials, or browser data.
 
-The `.gitignore` rules protect local datasets, `runtime_v2.0/`, `chad_audit_records.csv`, Python cache files, and common local configuration files. Keep audit outputs outside a public repository when working with real annotations.
+The audit CSV and generated runtime are included as a research backup. Do not add raw dataset files or unrelated private annotations to a public fork.
 
 ## Requirements
 
@@ -43,7 +42,22 @@ python -m pip install -r requirements_v2.0.txt
 
 ## Local Data Layout
 
-Obtain CHAD metadata from its official distribution source and keep it outside this repository. The directory passed to `--data-dir` must contain:
+Download `CHAD_Meta.zip` from the official CHAD distribution source. Do not commit the archive. Place it at this path inside a local clone:
+
+```text
+chad-meta-audit-viewer/
+└── data/
+    └── CHAD_Meta.zip
+```
+
+From the repository root, extract it to the following exact path:
+
+```bash
+mkdir -p data/raw/chad_meta
+unzip -q data/CHAD_Meta.zip -d data/raw/chad_meta
+```
+
+After extraction, `data/raw/chad_meta/` must contain:
 
 ```text
 chad_meta/
@@ -52,16 +66,16 @@ chad_meta/
 └── splits/
 ```
 
-The viewer expects one annotation `.pkl` file and one anomaly-label `.npy` file per video, plus split text files such as `test_split_1.txt` and `test_split_2.txt`.
+The viewer expects one annotation `.pkl` file and one anomaly-label `.npy` file per video, plus split text files such as `test_split_1.txt` and `test_split_2.txt`. The archive and extracted directory are ignored by Git and remain local.
 
 ## Start The Viewer
 
-Use an absolute path to the local metadata directory:
+Use the extracted metadata directory:
 
 ```bash
 python chad_meta_audit_viewer_v2.0.py \
-  --data-dir /absolute/path/to/chad_meta \
-  --out-dir /absolute/path/to/private_runtime_v2.0
+  --data-dir data/raw/chad_meta \
+  --out-dir runtime_v2.0
 ```
 
 The default processing protocol uses `test_split_1` and `test_split_2`, keeps up to 500 candidate tracks, and adds 30 normal controls. The server prints a localhost URL, normally:
@@ -70,14 +84,14 @@ The default processing protocol uses `test_split_1` and `test_split_2`, keeps up
 http://127.0.0.1:8765/index_v2.0.html
 ```
 
-Use a private output directory for `--out-dir`. Generated playback assets and audit decisions are intentionally excluded from this repository.
+The repository already contains a generated runtime snapshot and audit CSV. Running the command again regenerates playback assets from local metadata while preserving the v2 audit record store. Back up any new audit decisions before replacing the snapshot.
 
 ### Alternative Split Or Port
 
 ```bash
 python chad_meta_audit_viewer_v2.0.py \
-  --data-dir /absolute/path/to/chad_meta \
-  --out-dir /absolute/path/to/private_runtime_v2.0 \
+  --data-dir data/raw/chad_meta \
+  --out-dir runtime_v2.0 \
   --splits test_split_1 test_split_2 \
   --port 8876
 ```
@@ -91,8 +105,8 @@ The included `start_v2.0.sh` is a convenience launcher for a local copy that als
 3. Play or step through the synchronized skeleton, box, trajectory, and anomaly timeline.
 4. Compare the selected PID with all other visible PIDs.
 5. Select one audit decision and, when needed, an ambiguity reason or attribute hint.
-6. Save the decision to the private runtime directory.
-7. Export the local audit table only to a private location.
+6. Save the decision to `runtime_v2.0/` and the root-level audit CSV.
+7. Keep later audit exports under version control only when the annotations are intended to be public.
 
 Historical reviewer spellings are compared robustly: `reviewer-a` and `reviewer_a` are treated as the same reviewer identity when records are restored. Existing v2 decisions take precedence over a legacy record with the same video/PID/reviewer key.
 
