@@ -1,0 +1,22 @@
+# Local datasets and archives
+data/
+*.zip
+
+# Local audit decisions and generated playback assets
+chad_audit_records.csv
+runtime_v2.0/
+
+# Python and macOS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local editor and environment files
+.venv/
+.env
+.idea/
+.vscode/
+
+# Local project notes and task metadata
+README_v2.0.md
+.superpowers/
