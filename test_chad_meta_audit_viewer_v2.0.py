@@ -242,6 +242,16 @@ class AuditApiTests(unittest.TestCase):
                 self.assertEqual(response.status, 206)
                 self.assertEqual(response.getheader("Content-Range"), "bytes 2-5/10")
                 self.assertEqual(response.read(), b"2345")
+
+                connection.request(
+                    "GET",
+                    "/api/video?video_id=1_068_1",
+                    headers={"Range": "bytes=20-"},
+                )
+                response = connection.getresponse()
+                self.assertEqual(response.status, 416)
+                self.assertEqual(response.getheader("Content-Range"), "bytes */10")
+                self.assertEqual(response.read(), b"")
             finally:
                 server.shutdown()
                 server.server_close()

@@ -437,7 +437,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.topbar{min-heig
 .filters{display:grid;grid-template-columns:1fr 110px;gap:7px;margin-top:10px}.filters input,.filters select,.field input,.field select,.field textarea{width:100%;border:1px solid #bcc7cf;background:#fff;padding:8px;color:var(--ink)}
 .queue-list{padding:0 10px 16px}.video-group{font-size:11px;font-weight:700;color:#53616d;padding:13px 5px 5px;border-bottom:1px solid #edf0f2;text-transform:uppercase}.queue-item{width:100%;text-align:left;border:0;border-left:3px solid transparent;background:#fff;padding:9px 9px;margin:2px 0}.queue-item:hover{background:#f1f6f8}.queue-item.active{border-left-color:var(--candidate);background:#e9f5f7}.queue-item.done{border-left-color:var(--ok)}.queue-title{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.queue-meta{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}.decision-tag{font-size:10px;font-weight:600;color:var(--ok)}
 .viewer{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(320px,1fr) 120px auto;gap:0;padding:12px}.toolbar{display:flex;align-items:center;align-content:center;flex-wrap:wrap;gap:7px;border:1px solid var(--line);border-bottom:0;background:#fff;padding:7px;min-width:0;min-height:48px}.toolbar button{flex:0 0 auto;white-space:nowrap;border:1px solid #b8c3cb;background:#fff;padding:6px 10px}.toolbar button:hover{background:#eef3f5}.status{font-size:12px;color:#465561;min-width:120px;flex:1 1 180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frame-badge{flex:0 0 auto;font-size:11px;font-weight:700;padding:5px 8px;background:#edf1f3;white-space:nowrap}.frame-badge.anomaly{background:#fff0d9;color:#945c0a}
-.video-layer-toggle{display:flex;align-items:center;gap:4px;flex:0 0 auto;font-size:11px;color:#40505c;white-space:nowrap;padding:4px 6px;border:1px solid #b8c3cb;background:#fff}.video-layer-toggle input{accent-color:var(--focus)}.video-layer-toggle input:disabled{cursor:not-allowed}.video-status{font-size:10px;color:var(--muted);white-space:nowrap;min-width:0;max-width:150px;flex:0 1 150px;overflow:hidden;text-overflow:ellipsis}.canvas-wrap{position:relative;min-height:0;background:#101820;border:1px solid #263743;overflow:hidden}.canvas-wrap.video-mode{background:#000}.canvas-wrap canvas,.timeline-wrap canvas{display:block;width:100%;height:100%}.canvas-wrap .video-layer{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}.canvas-wrap.video-mode .video-layer{display:block}.canvas-wrap canvas{position:relative;z-index:2}.legend{position:absolute;left:13px;top:12px;max-width:calc(100% - 72px);background:rgba(12,20,27,.88);color:#e8eef2;padding:8px 10px;font-size:11px;line-height:1.7;border-left:3px solid var(--anomaly);z-index:3}.canvas-wrap.video-mode .legend{background:rgba(12,20,27,.78)}.compare-open{position:absolute;right:12px;top:12px;z-index:4;width:34px;height:34px;padding:0;border:1px solid #5a6974;background:rgba(12,20,27,.88);color:#fff;font-size:20px;line-height:1}.compare-open:hover{background:#263743}.compare-open:disabled{opacity:.45;cursor:not-allowed}.dot{display:inline-block;width:9px;height:9px;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.dot.candidate{background:var(--candidate)}.dot.subject{background:var(--subject)}.dot.other{background:var(--other)}
+.video-layer-toggle{display:flex;align-items:center;gap:4px;flex:0 0 auto;font-size:11px;color:#40505c;white-space:nowrap;padding:4px 6px;border:1px solid #b8c3cb;background:#fff}.video-layer-toggle input{accent-color:var(--focus)}.video-layer-toggle input:disabled{cursor:not-allowed}.video-status{font-size:10px;color:var(--muted);white-space:nowrap;min-width:0;max-width:150px;flex:0 1 150px;overflow:hidden;text-overflow:ellipsis}.canvas-wrap{position:relative;min-height:0;background:#101820;border:1px solid #263743;overflow:hidden}.canvas-wrap.video-mode{background:#000}.canvas-wrap canvas,.timeline-wrap canvas{display:block;width:100%;height:100%}.canvas-wrap .video-layer{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}.canvas-wrap.video-mode .video-layer{display:block}.canvas-wrap canvas{position:relative;z-index:2}.legend{position:absolute;left:13px;top:12px;max-width:calc(100% - 132px);background:rgba(12,20,27,.88);color:#e8eef2;padding:8px 10px;font-size:11px;line-height:1.7;border-left:3px solid var(--anomaly);z-index:3}.canvas-wrap.video-mode .legend{background:rgba(12,20,27,.78)}.compare-open{position:absolute;right:12px;top:12px;z-index:4;border:1px solid #7b8a95;background:rgba(12,20,27,.92);color:#fff;font-size:12px;font-weight:700;padding:8px 10px;line-height:1}.compare-open:hover{background:#263743}.compare-open:disabled{opacity:.45;cursor:not-allowed}.dot{display:inline-block;width:9px;height:9px;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.dot.candidate{background:var(--candidate)}.dot.subject{background:var(--subject)}.dot.other{background:var(--other)}
 .timeline-wrap{background:#fff;border:1px solid var(--line);border-top:0;min-height:0}.scrubber{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-top:0;padding:7px 10px;font-size:11px;color:var(--muted)}.scrubber input{width:100%}
 .audit-content{padding:14px;min-width:0}.context-warning{font-size:12px;line-height:1.55;background:#fff5e6;border-left:4px solid var(--anomaly);padding:10px;margin-bottom:14px;overflow-wrap:anywhere}.metrics{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-left:1px solid var(--line);margin-bottom:14px}.metric{min-width:0;padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.metric small{display:block;color:var(--muted);font-size:10px}.metric strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
 .same-video{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 15px}.pid-button{border:1px solid #b9c5cd;background:#fff;padding:5px 8px;font-size:11px}.pid-button.active{border-color:var(--candidate);background:#e9f5f7;color:#075d72}.subhead{font-size:12px;font-weight:700;margin:15px 0 7px;color:#33414c}.decisions{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}.decision{display:flex;align-items:center;gap:7px;padding:9px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;text-align:left;font-size:12px}.decision:nth-child(2n){border-right:0}.decision:nth-last-child(-n+2){border-bottom:0}.decision.selected{background:#e9f5f7;box-shadow:inset 4px 0 var(--candidate)}.decision input{accent-color:var(--candidate)}
@@ -454,7 +454,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.topbar{min-heig
 <header class="topbar"><div class="brand">CHAD 人员级异常主体审计</div><div class="purpose">已知帧级异常区间，确认异常证据属于哪条人员轨迹</div><label class="reviewer">审计者 <input id="reviewer" placeholder="例如 reviewer_a"/></label><div class="progress" id="progress">0 / 0 已完成</div><a class="export" href="/api/export.csv" download>导出 CSV</a></header>
 <div class="app">
 <aside class="queue"><div class="section-head"><h1>候选轨迹</h1><div class="explain">PID 是当前视频片段内的局部轨迹编号，不是跨视频唯一身份。同一视频会列出多个 PID，需逐一判断。</div><div class="filters"><input id="filter" placeholder="搜索视频或 PID"/><select id="status-filter"><option value="all">全部状态</option><option value="pending">仅待审计</option><option value="done">仅已审计</option><option value="candidate">异常重叠候选</option><option value="control">正常对照</option></select></div></div><div class="queue-list" id="list"></div></aside>
-<main class="viewer"><div class="toolbar"><button id="prev-item">上一轨迹</button><button id="play">播放</button><button id="next-item">下一轨迹</button><button id="prev-frame">上一帧</button><button id="next-frame">下一帧</button><label class="video-layer-toggle" title="按视频文件名与视频片段 ID 精确匹配"><input id="video-layer" type="checkbox" disabled/>视频底图</label><span class="video-status" id="video-status">未匹配视频</span><span class="status" id="status">正在载入</span><span class="frame-badge" id="frame-badge">未载入</span></div><div class="canvas-wrap" id="canvas-wrap"><video id="video-layer-element" class="video-layer" playsinline preload="metadata"></video><canvas id="scene"></canvas><div class="legend"><span class="dot candidate"></span>当前候选 <span class="dot subject"></span>已确认异常主体 <span class="dot other"></span>同帧其他人员<br/>视频图层开启后，标注坐标按视频原始像素比例叠加；轨迹线表示人员框中心路径</div><button class="compare-open" id="compare-open" title="全屏对比预览" aria-label="全屏对比预览" disabled>⛶</button></div><div class="timeline-wrap"><canvas id="timeline"></canvas></div><div class="scrubber"><span id="range-start">-</span><input id="slider" type="range" min="0" max="0" value="0"/><span id="range-end">-</span></div></main>
+<main class="viewer"><div class="toolbar"><button id="prev-item">上一轨迹</button><button id="play">播放</button><button id="next-item">下一轨迹</button><button id="prev-frame">上一帧</button><button id="next-frame">下一帧</button><label class="video-layer-toggle" title="按视频文件名与视频片段 ID 精确匹配"><input id="video-layer" type="checkbox" disabled/>视频底图</label><span class="video-status" id="video-status">未匹配视频</span><span class="status" id="status">正在载入</span><span class="frame-badge" id="frame-badge">未载入</span></div><div class="canvas-wrap" id="canvas-wrap"><video id="video-layer-element" class="video-layer" playsinline preload="metadata"></video><canvas id="scene"></canvas><div class="legend"><span class="dot candidate"></span>当前候选 <span class="dot subject"></span>已确认异常主体 <span class="dot other"></span>同帧其他人员<br/>视频图层开启后，标注坐标按视频原始像素比例叠加；轨迹线表示人员框中心路径</div><button class="compare-open" id="compare-open" title="全屏对比预览" aria-label="全屏对比预览" disabled>全屏对比</button></div><div class="timeline-wrap"><canvas id="timeline"></canvas></div><div class="scrubber"><span id="range-start">-</span><input id="slider" type="range" min="0" max="0" value="0"/><span id="range-end">-</span></div></main>
 <aside class="audit"><div class="section-head"><h2>人员归属判定</h2><div class="explain">帧级橙色区间只说明画面存在异常，不代表当前 PID 是异常主体。</div></div><div class="audit-content"><div class="context-warning">没有原始视频时，骨架和轨迹可能不足以区分主体。证据不足必须选择无法判断，不要根据异常时间重叠强行标注。</div><div class="metrics" id="metrics"></div><div class="subhead">当前回放窗口全部 PID</div><div class="same-video" id="same-video"></div><div class="field-help">点击任一 PID 切换蓝色候选；每个人员的结论独立保存。</div><div class="subhead">审计结论（四选一）</div><div class="decisions" id="decisions"><label class="decision"><input type="radio" name="decision" value="abnormal_subject"/>异常主体</label><label class="decision"><input type="radio" name="decision" value="bystander"/>旁观者</label><label class="decision"><input type="radio" name="decision" value="ambiguous"/>无法判断 / Ignore</label><label class="decision"><input type="radio" name="decision" value="normal_control"/>正常对照</label></div><div class="field"><label for="ambiguity">无法判断原因</label><select id="ambiguity"><option value="">请选择</option><option value="insufficient_metadata">仅凭骨架轨迹证据不足</option><option value="track_too_short">轨迹过短</option><option value="identity_switch">疑似身份切换</option><option value="multiple_candidates">多名人员均可能异常</option><option value="pose_unreliable">关键点质量不足</option><option value="other">其他</option></select></div><div class="field"><label for="attribute">主要可见证据（可选，不作为行为类别）</label><select id="attribute"><option value="">未指定</option><option value="pose">局部姿态变化</option><option value="speed">速度变化</option><option value="direction">方向或折返</option><option value="dwell">停驻</option><option value="region">区域或路径</option><option value="interaction">人员交互</option><option value="mixed">多种证据</option></select></div><div class="field"><label for="notes">审计备注</label><textarea id="notes" placeholder="记录可见证据、冲突信息或需要仲裁的原因"></textarea><div class="field-help">结论按当前审计者独立保存；第二名审计者使用不同审计者编号。</div></div><div class="save-row"><button class="save" id="save">保存当前结论</button><button class="next-pending" id="next-pending">下一条待审计</button></div><div class="save-message" id="save-message"></div></div></aside>
 </div>
 <dialog class="compare-dialog" id="compare-dialog"><div class="compare-shell"><header class="compare-bar"><div class="compare-title">视频与标签同步对比</div><div class="compare-meta" id="compare-meta">未载入</div><button class="compare-close" id="compare-close" title="关闭全屏对比预览">关闭</button></header><div class="compare-grid"><section class="compare-panel"><h3>原始视频</h3><div class="compare-video-wrap"><video id="compare-video" playsinline preload="metadata"></video></div></section><section class="compare-panel"><h3>标签动画</h3><div class="compare-label-wrap"><canvas id="compare-canvas"></canvas></div></section></div><footer class="compare-controls"><button id="compare-prev" title="上一帧">上一帧</button><button id="compare-play" title="播放或暂停">播放</button><button id="compare-next" title="下一帧">下一帧</button><input id="compare-slider" type="range" min="0" max="0" value="0"/><span class="compare-frame" id="compare-frame">-</span><span class="compare-help">Esc 关闭</span></footer></div></dialog>
@@ -594,9 +594,13 @@ def make_audit_handler(
             """Serve a matched local video with HTTP range support for seeking."""
             try:
                 file_size = video_path.stat().st_size
-                content_type = mimetypes.guess_type(video_path.name)[0] or "application/octet-stream"
-                start, end = 0, file_size - 1
-                range_header = self.headers.get("Range", "")
+            except OSError:
+                self.send_error(HTTPStatus.NOT_FOUND, "video file is unavailable")
+                return
+
+            start, end = 0, file_size - 1
+            range_header = self.headers.get("Range", "")
+            try:
                 if range_header.startswith("bytes="):
                     requested = range_header.removeprefix("bytes=").split(",", 1)[0].strip()
                     start_text, _, end_text = requested.partition("-")
@@ -612,15 +616,24 @@ def make_audit_handler(
                     status = HTTPStatus.PARTIAL_CONTENT
                 else:
                     status = HTTPStatus.OK
-                length = end - start + 1
-                self.send_response(status)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Content-Length", str(length))
-                if status == HTTPStatus.PARTIAL_CONTENT:
-                    self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
-                self.send_header("Cache-Control", "no-store")
+            except ValueError:
+                self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                self.send_header("Content-Range", f"bytes */{file_size}")
+                self.send_header("Content-Length", "0")
                 self.end_headers()
+                return
+
+            length = end - start + 1
+            content_type = mimetypes.guess_type(video_path.name)[0] or "application/octet-stream"
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            if status == HTTPStatus.PARTIAL_CONTENT:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
                 with video_path.open("rb") as handle:
                     handle.seek(start)
                     remaining = length
@@ -630,8 +643,9 @@ def make_audit_handler(
                             break
                         self.wfile.write(chunk)
                         remaining -= len(chunk)
-            except (OSError, ValueError):
-                self.send_error(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+            except (BrokenPipeError, ConnectionResetError):
+                # Browsers may cancel speculative range requests during seeking.
+                return
 
         def do_GET(self):
             parsed = urlparse(self.path)
@@ -666,6 +680,11 @@ def make_audit_handler(
                 self.wfile.write(body)
                 return
             super().do_GET()
+
+        def end_headers(self):
+            if urlparse(self.path).path in {f"/{ENTRY_FILE}", f"/{INDEX_FILE}"}:
+                self.send_header("Cache-Control", "no-store, max-age=0")
+            super().end_headers()
 
         def do_POST(self):
             if urlparse(self.path).path != "/api/records":
@@ -875,7 +894,8 @@ def main():
         'video_dir': str(video_dir) if video_dir else None,
         'records_file': str(out_dir / AUDIT_RECORDS_CSV_FILE),
         'legacy_records_imported': imported_records,
-        'url': f'http://{args.host}:{args.port}/{ENTRY_FILE}',
+        'requested_port': args.port,
+        'note': 'The exact URL is printed after the server binds an available port.',
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if not args.no_serve:
