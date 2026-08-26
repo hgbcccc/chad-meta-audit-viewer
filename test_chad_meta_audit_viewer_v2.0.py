@@ -272,6 +272,20 @@ class HtmlTemplateTests(unittest.TestCase):
         self.assertIn('function openCompare()', html)
         self.assertIn('function syncFrameFromCompare()', html)
 
+    def test_generated_page_limits_video_to_label_window_and_exposes_playback_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "index.html"
+            viewer.write_html(output, "index_v2.0.json")
+            html = output.read_text(encoding="utf-8")
+
+        self.assertIn('function labelWindow()', html)
+        self.assertIn('requestVideoFrameCallback', html)
+        self.assertIn('id="playback-rate"', html)
+        self.assertIn('id="compare-playback-rate"', html)
+        self.assertIn('id="skip-back"', html)
+        self.assertIn('id="compare-skip-forward"', html)
+        self.assertNotIn('draw();},120)', html)
+
 
 if __name__ == "__main__":
     unittest.main()
