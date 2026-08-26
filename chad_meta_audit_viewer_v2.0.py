@@ -634,6 +634,20 @@ def make_audit_handler(
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(out_dir), **kwargs)
 
+        def handle(self) -> None:
+            """Treat browser-cancelled local requests as a normal disconnect.
+
+            Video elements frequently abandon speculative Range requests while
+            seeking or replacing a source.  A disconnect can occur even while
+            Python is flushing response headers for a 206 or 416 response, so
+            protecting only the video-body write is not sufficient.
+            """
+            try:
+                super().handle()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
+                return
+
         def send_json(self, payload: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)

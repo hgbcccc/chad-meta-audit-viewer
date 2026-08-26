@@ -3,8 +3,11 @@ from __future__ import annotations
 import importlib.util
 import http.client
 import json
+import socket
+import struct
 import tempfile
 import threading
+import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -252,6 +255,49 @@ class AuditApiTests(unittest.TestCase):
                 self.assertEqual(response.status, 416)
                 self.assertEqual(response.getheader("Content-Range"), "bytes */10")
                 self.assertEqual(response.read(), b"")
+            finally:
+                server.shutdown()
+                server.server_close()
+                worker.join(timeout=2)
+
+    def test_cancelled_invalid_range_request_keeps_server_available(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video_path = root / "1_068_1.mp4"
+            video_path.write_bytes(b"0123456789")
+            handler = viewer.make_audit_handler(
+                root,
+                root / viewer.AUDIT_RECORDS_FILE,
+                root / viewer.AUDIT_RECORDS_CSV_FILE,
+                threading.Lock(),
+                {"1_068_1": video_path},
+            )
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                # Force a TCP reset after a request that produces 416. This
+                # reproduces a browser abandoning a speculative seek request.
+                connection = socket.create_connection(("127.0.0.1", server.server_port))
+                connection.sendall(
+                    b"GET /api/video?video_id=1_068_1 HTTP/1.1\r\n"
+                    b"Host: 127.0.0.1\r\n"
+                    b"Range: bytes=20-\r\n"
+                    b"Connection: close\r\n\r\n"
+                )
+                connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                connection.close()
+                time.sleep(0.05)
+
+                healthy = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                healthy.request(
+                    "GET", "/api/video?video_id=1_068_1", headers={"Range": "bytes=2-5"}
+                )
+                response = healthy.getresponse()
+                self.assertEqual(response.status, 206)
+                self.assertEqual(response.read(), b"2345")
             finally:
                 server.shutdown()
                 server.server_close()
