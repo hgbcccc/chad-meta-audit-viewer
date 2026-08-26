@@ -128,7 +128,7 @@ function togglePlayback(){
  startLabelPlayback();
 }
 function startLabelPlayback(){if(!current?.frames?.length)return;document.getElementById('play').textContent='暂停';const interval=Math.max(16,1000/(videoFps()*playbackRate()));timer=setInterval(()=>{frameIdx=(frameIdx+1)%current.frames.length;draw();},interval);}
-function skipPlayback(seconds){if(!current?.frames?.length)return;stopPlayback();const base=videoIsActive()?videoElement.currentTime:frameToVideoTime(current.frames[frameIdx].frame);const target=clipMediaTime(base+seconds,videoIsActive()?videoElement:videoElement);frameIdx=nearestFrameIndex(videoTimeToFrame(target));if(videoIsActive())seekVideoToFrame();draw();}
+function skipPlayback(seconds){if(!current?.frames?.length)return;stopPlayback();const base=videoIsActive()?videoElement.currentTime:frameToVideoTime(current.frames[frameIdx].frame);const target=clipMediaTime(base+seconds,videoElement);frameIdx=nearestFrameIndex(videoTimeToFrame(target));if(videoIsActive())seekVideoToFrame();draw();}
 function skipComparePlayback(seconds){if(!compareDialog.open||!current?.frames?.length)return;stopComparePlayback();const target=clipMediaTime(compareVideo.currentTime+seconds,compareVideo);frameIdx=nearestFrameIndex(videoTimeToFrame(target));seekCompareToFrame();draw();}
 function onMainVideoSeeked(){mainVideoSeeking=false;if(videoIsActive()){setFrameFromMediaTime(videoElement.currentTime);draw();}}
 function onCompareVideoSeeked(){compareVideoSeeking=false;if(compareDialog.open){setFrameFromMediaTime(compareVideo.currentTime);draw();}}
