@@ -248,5 +248,20 @@ class AuditApiTests(unittest.TestCase):
                 worker.join(timeout=2)
 
 
+class HtmlTemplateTests(unittest.TestCase):
+    def test_generated_page_contains_fullscreen_comparison_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "index.html"
+            viewer.write_html(output, "index_v2.0.json")
+            html = output.read_text(encoding="utf-8")
+
+        self.assertIn('id="compare-open"', html)
+        self.assertIn('id="compare-dialog"', html)
+        self.assertIn('id="compare-video"', html)
+        self.assertIn('id="compare-canvas"', html)
+        self.assertIn('function openCompare()', html)
+        self.assertIn('function syncFrameFromCompare()', html)
+
+
 if __name__ == "__main__":
     unittest.main()
