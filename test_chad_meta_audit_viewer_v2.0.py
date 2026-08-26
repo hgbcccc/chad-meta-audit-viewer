@@ -318,10 +318,10 @@ class HtmlTemplateTests(unittest.TestCase):
         self.assertIn('function openCompare()', html)
         self.assertIn('function syncFrameFromCompare()', html)
 
-    def test_generated_page_uses_exact_label_coverage_without_truncating_video(self):
+    def test_generated_page_limits_playback_to_label_window_and_tail(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "index.html"
-            viewer.write_html(output, "index_v2.0.json")
+            viewer.write_html(output, "index_v2.0.json", post_label_tail_seconds=0.5)
             html = output.read_text(encoding="utf-8")
 
         self.assertIn('function labelWindow()', html)
@@ -331,10 +331,15 @@ class HtmlTemplateTests(unittest.TestCase):
         self.assertIn('id="skip-back"', html)
         self.assertIn('id="compare-skip-forward"', html)
         self.assertIn('function labelFrameIndexAtMediaTime(time)', html)
-        self.assertIn('function clipVideoTime(time,video)', html)
+        self.assertIn('function auditPlaybackWindow(video)', html)
+        self.assertIn('function clipAuditTime(time,video)', html)
+        self.assertIn('label.end+safeTail', html)
+        self.assertIn('mainPlaybackCapped=true', html)
         self.assertIn('function handleMainVideoEnded()', html)
+        self.assertIn('const DEFAULT_POST_LABEL_TAIL_SECONDS=0.5;', html)
+        self.assertIn('审计回放结束', html)
         self.assertIn('当前视频帧无可用标签', html)
-        self.assertNotIn('mediaTime>=window.end-window.frameDuration*.25', html)
+        self.assertIn('mediaTime>=window.end-window.frameDuration*.25', html)
         self.assertNotIn('draw();},120)', html)
 
 
