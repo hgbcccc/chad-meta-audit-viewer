@@ -331,6 +331,8 @@ class HtmlTemplateTests(unittest.TestCase):
         self.assertIn('id="skip-back"', html)
         self.assertIn('id="compare-skip-forward"', html)
         self.assertIn('function labelFrameIndexAtMediaTime(time)', html)
+        self.assertIn('sourceFrame<first-.5||sourceFrame>last+.5', html)
+        self.assertNotIn('Math.abs(candidate-sourceFrame)<=.55', html)
         self.assertIn('function auditPlaybackWindow(video)', html)
         self.assertIn('function clipAuditTime(time,video)', html)
         self.assertIn('label.end+safeTail', html)
