@@ -337,8 +337,10 @@ class HtmlTemplateTests(unittest.TestCase):
         self.assertIn('mainPlaybackCapped=true', html)
         self.assertIn('function handleMainVideoEnded()', html)
         self.assertIn('const DEFAULT_POST_LABEL_TAIL_SECONDS=0.5;', html)
-        self.assertIn('审计回放结束', html)
-        self.assertIn('当前视频帧无可用标签', html)
+        self.assertIn("withVideo&&mainOverlayFrameIdx===null?'':", html)
+        self.assertIn("hasLabel?`第 ${frame.frame} 帧 · ${frameIdx+1}/${current.frames.length}`:''", html)
+        self.assertNotIn('当前视频帧无可用标签', html)
+        self.assertNotIn('当前视频帧无标签', html)
         self.assertIn('mediaTime>=window.end-window.frameDuration*.25', html)
         self.assertNotIn('draw();},120)', html)
 
